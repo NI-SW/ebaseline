@@ -204,6 +204,27 @@ def cancel_batch(
     return {"batch_id": batch_id, "message": "已发送取消信号"}
 
 
+@router.post("/{batch_id}/resume")
+def resume_batch(
+    batch_id: int,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(get_current_user),
+):
+    """恢复执行卡住的批次（进程重启后批次状态仍为"执行中"但实际未运行）。"""
+    batch = crud.get_batch(db, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在")
+    if batch.status != 1:
+        raise HTTPException(status_code=409, detail="批次不在执行中状态")
+    if executor.is_batch_running(batch_id) or executor.has_running_task(batch_id):
+        raise HTTPException(status_code=409, detail="批次实际正在执行中，无需恢复")
+    # 重置状态并重新启动
+    crud.update_batch_status(db, batch_id, 0)
+    if not executor.start_batch_async(batch_id):
+        raise HTTPException(status_code=500, detail="启动失败")
+    return {"batch_id": batch_id, "status": 1, "message": "批次已恢复执行"}
+
+
 @router.delete("/{batch_id}", status_code=204)
 def delete_batch(
     batch_id: int,

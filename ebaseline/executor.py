@@ -649,9 +649,9 @@ def _execute_single_task(
     conversation = input_data.get("conversation", [])
     qa_missing = None
     if conversation:
-        # 转换为 agent_client 的 qa_missing 格式
+        # 转换为 agent_client 的 qa_missing 格式，answer 中的 {VAR} 占位符需要渲染
         qa_missing = [
-            {"field": c.get("field", ""), "value": c.get("answer", "")}
+            {"field": c.get("field", ""), "value": render_variables(c.get("answer", ""), group_vars)}
             for c in conversation if isinstance(c, dict)
         ]
 

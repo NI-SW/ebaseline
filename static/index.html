@@ -44,6 +44,7 @@ tr:hover td { background: #fafcff; }
 .btn-default { background: #fff; color: #333; border: 1px solid #d9d9d9; }
 .btn-danger { background: #ff4d4f; }
 .btn-success { background: #52c41a; }
+.btn-warning { background: #faad14; }
 input, select, textarea { width: 100%; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 14px; font-family: inherit; }
 input:focus, textarea:focus { border-color: #1890ff; outline: none; }
 .form-item { margin-bottom: 16px; }
@@ -928,6 +929,13 @@ async function cancelBatch(bid) {
   toast('已发送取消信号'); setTimeout(pageBatches, 800);
 }
 
+async function resumeBatch(bid) {
+  if (!confirm('批次状态为"执行中"但无实际运行任务，可能是进程重启导致。恢复执行将清除旧结果并重新跑全部任务，确认？')) return;
+  try { await api(`/api/v1/batches/${bid}/resume`, { method: 'POST' }); }
+  catch (e) { toast(e.message, 'error'); return; }
+  toast('批次已恢复执行'); setTimeout(() => batchDetail(bid), 800);
+}
+
 async function delBatch(bid, fromPage = 'batches') {
   if (!confirm(`删除批次 #${bid} 将同时删除该批次的所有执行结果，确认？`)) return;
   await api(`/api/v1/batches/${bid}`, { method: 'DELETE' });
@@ -981,6 +989,7 @@ async function batchDetail(bid, fromPage = 'batches') {
         <button class="btn btn-default" onclick="goto(${jsArg(fromPage)})">返回</button>
         <button class="btn btn-default" onclick="batchDetail(${jsArg(bid, fromPage)})">刷新</button>
         <button class="btn btn-default" onclick="exportBatchCsv(${bid})">导出 CSV</button>
+        ${b.status === 1 && runningTid === null ? `<button class="btn btn-warning" onclick="resumeBatch(${b.id})">恢复执行</button>` : ''}
         ${state.user.privilege >= 1 ? `<button class="btn btn-danger" onclick="delBatch(${jsArg(bid, fromPage)})">删除批次</button>` : ''}
       </div></div>
     <dl class="detail-grid">

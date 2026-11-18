@@ -753,6 +753,33 @@ def cancel_batch(batch_id: int) -> str:
 
 
 @mcp.tool()
+def resume_batch(batch_id: int) -> str:
+    """恢复执行卡住的批次（进程重启后批次状态仍为"执行中"但实际未运行）。
+
+    重置批次状态为未执行并重新启动。已完成的任务结果会被清除重跑。
+    """
+    db = _get_db()
+    try:
+        batch = crud.get_batch(db, batch_id)
+        if batch is None:
+            return _dump({"error": f"批次 {batch_id} 不存在"})
+        if batch.status != 1:
+            return _dump({"error": "批次不在执行中状态，无需恢复"})
+        if executor.is_batch_running(batch_id) or executor.has_running_task(batch_id):
+            return _dump({"error": "批次实际正在执行中，无需恢复"})
+        crud.update_batch_status(db, batch_id, 0)
+        if not executor.start_batch_async(batch_id):
+            return _dump({"error": "启动失败"})
+        return _dump({
+            "batch_id": batch_id,
+            "status": 1,
+            "message": "批次已恢复执行",
+        })
+    finally:
+        db.close()
+
+
+@mcp.tool()
 def delete_batch(batch_id: int) -> str:
     """删除批次（只删除该批次自己的结果，不影响同主体/同组的其他批次）。"""
     db = _get_db()
